@@ -118,3 +118,8 @@ ssh-prom0() { _ssh_prom_node "prometheus-k8s-0" "$@"; }
 ssh-prom1() { _ssh_prom_node "prometheus-k8s-1" "$@"; }
 
 get_prometheus_mount_path() { local cid=$(sudo crictl ps -q --label "io.kubernetes.container.name=prometheus"); [ -z "$cid" ] && { echo "Error: No container found" >&2; return 1; }; local hp=$(sudo crictl inspect "$cid" | jq -r '.info.runtimeSpec.mounts[]? | select(.destination == "/prometheus") | .source'); [ -z "$hp" ] || [ "$hp" = "null" ] && { echo "Error: Mount path not found" >&2; return 1; }; echo "$hp"; }
+nodes-dist() { cat $1 | sed -e 's/(.* ago)//' | f 8 | sort | uniq -c  ; }
+pods-status() { cat $1 | sed -e 's/(.* ago)//' | f 4 | sort | uniq -c  ; }
+pods-kb() { PODS=pods.$( date +"%F-%H%M%S" ).wide ; oc get pods -A -l kube-burner.io/uuid -o wide > $PODS ; }
+pods-all() { PODS=pods.$( date +"%F-%H%M%S" ).wide ; oc get pods -A -o wide > $PODS ; }
+log-drain() { LOG=drain.$(date +"%F-%H%M%S").log ; date -u | tee -a $LOG ; oc get nodes | tee -a $LOG ; oc adm drain $1 --ignore-daemonsets --delete-emptydir-data  | tee -a $LOG ; date -u | tee -a $LOG ;}
