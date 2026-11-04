@@ -14,7 +14,8 @@ if [[ ! -f "$ANSIBLE_INVENTORY" ]]; then
 fi
 
 # _ansible_lookup <hostname-or-fragment> [exact|fragment]
-# Print hostname, ip, ansible_host, and hv_ip, tab-separated.
+# Print hostname, ip, ansible_host, and hv_ip, tab-separated.  Exact matches
+# return the most complete matching inventory row when a VM is defined twice.
 _ansible_lookup() {
     local query="$1" match_type="${2:-exact}"
     awk -v query="$query" -v match_type="$match_type" '
@@ -28,11 +29,22 @@ _ansible_lookup() {
                 vals[kv[1]] = kv[2]
             }
             if (vals["ip"] != "") {
-                print $1 "\t" vals["ip"] "\t" vals["ansible_host"] "\t" vals["hv_ip"]
+                if (match_type == "exact") {
+                    score = (vals["ansible_host"] != "") + (vals["hv_ip"] != "")
+                    if (!found || score > best_score) {
+                        best = $1 "\t" vals["ip"] "\t" vals["ansible_host"] "\t" vals["hv_ip"]
+                        best_score = score
+                        found = 1
+                    }
+                } else {
+                    print $1 "\t" vals["ip"] "\t" vals["ansible_host"] "\t" vals["hv_ip"]
+                }
             }
             delete vals
-            if (match_type == "exact") {
-                exit
+        }
+        END {
+            if (match_type == "exact" && found) {
+                print best
             }
         }
     ' "$ANSIBLE_INVENTORY"
